@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Birthday Cipher Encoder</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f5; padding: 1.5rem 0; }
+        .container { max-width: 680px; margin: 0 auto; padding: 0 1rem; }
+        .card { background: white; border: 1px solid #ddd; border-radius: 8px; padding: 1.5rem; margin-bottom: 1.5rem; }
+        h1 { font-size: 22px; font-weight: 500; margin-bottom: 0.5rem; }
+        .subtitle { font-size: 14px; color: #666; margin-bottom: 1.5rem; }
+        .form-group { margin-bottom: 1.5rem; }
+        label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 0.5rem; }
+        input, textarea { width: 100%; padding: 0.75rem; font-size: 14px; border: 1px solid #ddd; border-radius: 6px; font-family: monospace; }
+        input:focus, textarea:focus { outline: none; border-color: #378add; box-shadow: 0 0 0 3px rgba(55, 138, 221, 0.1); }
+        textarea { resize: vertical; min-height: 100px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+        .button-group { display: flex; gap: 10px; }
+        button { flex: 1; padding: 0.75rem; font-size: 16px; font-weight: 500; background: white; border: 1px solid #ddd; border-radius: 6px; cursor: pointer; transition: all 0.2s; }
+        button:hover { background: #f9f9f9; border-color: #378add; }
+        button:active { transform: scale(0.98); }
+        button.primary { background: #378add; color: white; border-color: #378add; }
+        button.primary:hover { background: #2666b8; border-color: #2666b8; }
+        .result-box { background: #f9f9f9; border: 1px solid #ddd; border-radius: 6px; padding: 1rem; margin-top: 1rem; word-break: break-all; font-family: monospace; font-size: 15px; font-weight: 500; min-height: 80px; }
+        .result-label { font-size: 12px; color: #666; margin-bottom: 0.5rem; font-weight: 500; text-transform: uppercase; }
+        .steps { font-size: 13px; color: #666; line-height: 1.8; margin-top: 1rem; background: #f9f9f9; padding: 1rem; border-radius: 6px; max-height: 300px; overflow-y: auto; }
+        .error { color: #d9534f; font-size: 13px; margin-top: 0.5rem; }
+        .success { color: #5cb85c; font-size: 13px; margin-top: 0.5rem; }
+        .info-box { background: #e8f4f8; border: 1px solid #b8dce8; border-radius: 6px; padding: 1rem; margin-bottom: 1.5rem; font-size: 14px; color: #185fa5; }
+        #result { display: none; }
+        .copy-btn { background: #5cb85c; color: white; border-color: #5cb85c; padding: 0.5rem 1rem; font-size: 13px; }
+        .copy-btn:hover { background: #449d44; border-color: #449d44; }
+        .message-info { font-size: 12px; color: #999; margin-top: 0.5rem; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <h1>🔐 Birthday Cipher Encoder</h1>
+            <p class="subtitle">Encrypt your secret messages using your birthday key</p>
+            
+            <div class="form-group">
+                <label for="birthday">Your Birthday (DD/MM/YYYY)</label>
+                <input type="text" id="birthday" placeholder="21/06/2008" value="21/06/2008">
+            </div>
+            
+            <div class="form-group">
+                <label for="message">Your Secret Message</label>
+                <textarea id="message" placeholder="How did you steal my heart so easily?"></textarea>
+                <div class="message-info" id="charCount">0 characters (0 words)</div>
+            </div>
+            
+            <div class="button-group">
+                <button class="primary" onclick="encryptMessage()">Encrypt Message</button>
+                <button onclick="clearForm()">Clear</button>
+            </div>
+            
+            <div id="result">
+                <div class="result-label">Encrypted Message</div>
+                <div class="result-box" id="resultText"></div>
+                <button class="copy-btn" onclick="copyToClipboard()">📋 Copy Encrypted</button>
+                <div class="steps" id="stepsText"></div>
+            </div>
+            
+            <div id="error" class="error"></div>
+        </div>
+        
+        <div class="info-box">
+            <strong>How it works:</strong> Enter your birthday and message. The encoder will extract key digits from your birthday, add them to each letter's position (converting A-Z to 1-26), and display the encrypted numbers. Numbers above 26 are kept as-is (no wrapping).
+        </div>
+    </div>
+    
+    <script>
+        const messageInput = document.getElementById('message');
+        const charCountDiv = document.getElementById('charCount');
+        
+        messageInput.addEventListener('input', function() {
+            const text = this.value;
+            const chars = text.replace(/\s/g, '').length;
+            const words = text.trim().split(/\s+/).filter(w => w.length > 0).length;
+            charCountDiv.textContent = chars + ' characters (' + words + ' words)';
+        });
+        
+        function encryptMessage() {
+            const birthdayInput = document.getElementById('birthday').value.trim();
+            const messageInput = document.getElementById('message').value.trim();
+            const errorDiv = document.getElementById('error');
+            const resultDiv = document.getElementById('result');
+            
+            errorDiv.textContent = '';
+            resultDiv.style.display = 'none';
+            
+            if (!birthdayInput || !messageInput) {
+                errorDiv.textContent = 'Please fill in both fields.';
+                return;
+            }
+            
+            const keyDigits = birthdayInput.replace(/\//g, '').split('').map(Number);
+            if (keyDigits.length !== 8 || keyDigits.some(isNaN)) {
+                errorDiv.textContent = 'Invalid birthday format. Please use DD/MM/YYYY.';
+                return;
+            }
+            
+            try {
+                const letters = messageInput.toUpperCase().match(/[A-Z]/g);
+                if (!letters || letters.length === 0) {
+                    errorDiv.textContent = 'Message must contain at least one letter.';
+                    return;
+                }
+                
+                const encrypted = [];
+                const steps = [];
+                let keyIndex = 0;
+                
+                letters.forEach((letter) => {
+                    const letterCode = letter.charCodeAt(0) - 64; // A=1, B=2, ... Z=26
+                    const key = keyDigits[keyIndex % keyDigits.length];
+                    const encrypted_num = letterCode + key;
+                    
+                    encrypted.push(encrypted_num);
+                    steps.push(`${letter} (${letterCode}) + ${key} = ${encrypted_num}`);
+                    keyIndex++;
+                });
+                
+                const words = messageInput.split(/\s+/);
+                const encryptedByWord = [];
+                let encIndex = 0;
+                
+                words.forEach((word) => {
+                    const wordLetters = word.match(/[A-Z]/gi);
+                    if (wordLetters) {
+                        const wordEncrypted = encrypted.slice(encIndex, encIndex + wordLetters.length);
+                        encryptedByWord.push(wordEncrypted.join('-'));
+                        encIndex += wordLetters.length;
+                    }
+                });
+                
+                const formattedEncrypted = encryptedByWord.join(' / ');
+                
+                document.getElementById('resultText').textContent = formattedEncrypted;
+                document.getElementById('stepsText').innerHTML = '<strong>Encryption steps (showing first 15 letters):</strong><br>' + steps.slice(0, 15).join('<br>') + (steps.length > 15 ? '<br>... and ' + (steps.length - 15) + ' more' : '');
+                resultDiv.style.display = 'block';
+            } catch (e) {
+                errorDiv.textContent = 'Error during encryption: ' + e.message;
+            }
+        }
+        
+        function copyToClipboard() {
+            const resultText = document.getElementById('resultText').textContent;
+            if (!resultText) {
+                alert('No encrypted message to copy. Please encrypt a message first.');
+                return;
+            }
+            
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(resultText).then(() => {
+                    const btn = document.querySelector('.copy-btn');
+                    const originalText = btn.textContent;
+                    btn.textContent = '✓ Copied!';
+                    setTimeout(() => {
+                        btn.textContent = originalText;
+                    }, 2000);
+                }).catch(err => {
+                    fallbackCopy(resultText);
+                });
+            } else {
+                fallbackCopy(resultText);
+            }
+        }
+        
+        function fallbackCopy(text) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                const btn = document.querySelector('.copy-btn');
+                const originalText = btn.textContent;
+                btn.textContent = '✓ Copied!';
+                setTimeout(() => {
+                    btn.textContent = originalText;
+                }, 2000);
+            } catch (err) {
+                alert('Failed to copy: ' + err);
+            }
+            document.body.removeChild(textarea);
+        }
+        
+        function clearForm() {
+            document.getElementById('message').value = '';
+            document.getElementById('error').textContent = '';
+            document.getElementById('result').style.display = 'none';
+            charCountDiv.textContent = '0 characters (0 words)';
+        }
+        
+        document.getElementById('message').addEventListener('keypress', function(e) {
+            if (e.ctrlKey && e.key === 'Enter') encryptMessage();
+        });
+    </script>
+</body>
+</html>
